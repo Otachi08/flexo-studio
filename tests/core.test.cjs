@@ -1,0 +1,16 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const C = require('../core.js');
+const base = { method:'directo', unit:'mm', axis:'Y', repeat:400, thickness:1.7, k:9.89, artwork:100 };
+const close = (actual, expected) => assert.ok(Math.abs(actual-expected)<1e-9, `${actual} != ${expected}`);
+test('Caso de referencia: distingue escala, reducción y longitud de diseño', () => { const r=C.calculate(base); close(r.L,390.11); close(r.scale,97.5275); close(r.reduction,2.4725); close(r.corrected,97.5275); });
+test('Diámetro incorpora cinta y cliché dos veces', () => { const r=C.calculate({...base,method:'manga',diameter:120,tape:.38});close(r.D,Math.PI*124.16); });
+test('Pulgadas equivalentes, espesor y K permanecen en mm', () => { const a=C.calculate({...base,unit:'in',repeat:400/25.4,artwork:100/25.4});close(a.D,400);close(a.corrected,97.5275); });
+test('Acepta coma decimal', () => { close(C.calculate({...base,k:'9,89',repeat:'400,0'}).scale,97.5275); });
+test('Rechaza datos vacíos, negativos, no finitos y K >= D', () => { for(const patch of [{repeat:''},{repeat:0},{repeat:-1},{repeat:Infinity},{k:400},{k:-1},{k:NaN},{thickness:''},{thickness:0},{axis:'Z'},{unit:'cm'},{method:'other'},{repeat:'1.234,56'},{repeat:'0x400'},{artwork:'-2'},{method:'manga',diameter:10,tape:-1}])assert.throws(()=>C.calculate({...base,...patch})); });
+test('K cero no reduce y diseño opcional no inventa valor',()=> {const r=C.calculate({...base,k:0,artwork:''});assert.equal(r.scale,100);assert.equal(r.corrected,null);});
+const j = {id:'1',title:'Prueba',client:'Cliente',notes:'',material:'Material',source:'Ficha de prueba',status:'borrador',created:'2026-10-27T12:00:00.000Z',input:base};
+test('Respaldo recalcula resultados, ignora resultados manipulados',()=>{const data=C.initial();data.jobs=[{...j,result:{scale:12}}];close(C.validate(data).jobs[0].result.scale,97.5275);});
+test('Respaldo rechaza duplicados, estados, versiones y entradas inválidas',()=>{for(const data of [{...C.initial(),version:1},{...C.initial(),jobs:[j,j]},{...C.initial(),jobs:[{...j,status:'approved'}]},{...C.initial(),jobs:[{...j,input:{...base,k:999}}]},{...C.initial(),profiles:[null]}]) assert.throws(()=>C.validate(data));});
+test('Biblioteca y ficha no comparten resultados mutables',()=>{const d=C.initial();d.jobs=[j];const valid=C.validate(d);d.jobs[0].input={...base,k:0};close(valid.jobs[0].result.K,9.89);});
+test('CSV neutraliza fórmulas y escapa comillas',()=>{const csv=C.csv([C.job({...j,title:'=HYPERLINK("bad")'})]);assert.ok(csv.includes('"\'=HYPERLINK(""bad"")"'));});

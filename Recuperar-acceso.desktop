@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Recuperar acceso a Flexo Studio
+Comment=Recuperar una cuenta local sin borrar trabajos ni facturas
+Exec=/usr/bin/python3 /home/frainel/Escritorio/CLICHBOARD/flexocalc/iniciar.py --recover-access
+Terminal=true
+Icon=dialog-password
+Categories=Utility;
